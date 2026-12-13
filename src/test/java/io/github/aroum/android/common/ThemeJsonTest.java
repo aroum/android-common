@@ -5,12 +5,23 @@ import static io.github.aroum.android.common.ThemeJson.Variant.LIGHT;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.json.JSONObject;
 import org.junit.Test;
 
 public class ThemeJsonTest {
+    @Test
+    public void normalizesAnsiAndChoosesFirstCandidateOnContrastTie() {
+        Map<String, String> normalized = ThemeColors.normalizeAnsi(16, name -> "#Ab12cD");
+        assertEquals(ThemeColors.ANSI_SLOTS, new ArrayList<>(normalized.keySet()));
+        assertEquals("#ab12cd", normalized.get("bright_white"));
+        assertEquals(2, ThemeColors.mostContrasting(color -> color % 2, 2, 4));
+        assertEquals(3, ThemeColors.mostContrasting(color -> color % 2, 2, 3, 5));
+    }
+
     @Test
     public void readsMixedCaseAnsiColorsInSlotOrderAndFallsBackToAvailableVariant() {
         JSONObject colors = new JSONObject();

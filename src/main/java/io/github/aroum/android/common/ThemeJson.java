@@ -1,7 +1,6 @@
 package io.github.aroum.android.common;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -11,10 +10,7 @@ import org.json.JSONObject;
 
 /** Reads color objects from ANSI palettes and application-specific theme schemas. */
 public final class ThemeJson {
-    public static final List<String> ANSI_SLOTS = Collections.unmodifiableList(Arrays.asList(
-            "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
-            "bright_black", "bright_red", "bright_green", "bright_yellow",
-            "bright_blue", "bright_magenta", "bright_cyan", "bright_white"));
+    public static final List<String> ANSI_SLOTS = ThemeColors.ANSI_SLOTS;
 
     private ThemeJson() {}
 
