@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 /** Inspects standalone SFNT fonts without decoding glyphs. */
 public final class SfntFonts {
@@ -81,11 +83,23 @@ public final class SfntFonts {
             return charset.decode(contents()).toString();
         }
 
+        /** Ranks full name above typographic family and legacy family. */
+        public int displayNamePriority() {
+            return switch (id) {
+                case 4 -> 3;
+                case 16 -> 2;
+                case 1 -> 1;
+                default -> 0;
+            };
+        }
+
+        public boolean isUnicode() {
+            return platform == 0 || platform == 3 && (encoding == 0 || encoding == 1 || encoding == 10);
+        }
+
         /** Decodes standard Unicode or Macintosh Roman records. */
         public String decodeStandard() {
-            boolean unicode = platform == 0
-                    || (platform == 3 && (encoding == 0 || encoding == 1 || encoding == 10));
-            if (unicode && contents.remaining() % 2 == 0) {
+            if (isUnicode() && contents.remaining() % 2 == 0) {
                 return decode(StandardCharsets.UTF_16BE);
             }
             if (platform == 1 && encoding == 0 && Charset.isSupported("x-MacRoman")) {
@@ -98,6 +112,34 @@ public final class SfntFonts {
     @FunctionalInterface
     public interface NameReader {
         void read(NameRecord name);
+    }
+
+    /** Selects the highest-ranked decoded name, retaining the first valid name on ties. */
+    public static final class NameSelector implements NameReader {
+        private final ToIntFunction<NameRecord> rank;
+        private final Function<NameRecord, String> label;
+        private int bestScore;
+        private String best;
+
+        public NameSelector(ToIntFunction<NameRecord> rank, Function<NameRecord, String> label) {
+            this.rank = rank;
+            this.label = label;
+        }
+
+        @Override
+        public void read(NameRecord record) {
+            int score = rank.applyAsInt(record);
+            if (score <= bestScore) return;
+            String name = label.apply(record);
+            if (name != null && !name.isEmpty()) {
+                bestScore = score;
+                best = name;
+            }
+        }
+
+        public String name() {
+            return best;
+        }
     }
 
     /** Reads name records without loading any other table data. */
