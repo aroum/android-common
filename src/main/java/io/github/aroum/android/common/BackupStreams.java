@@ -11,6 +11,10 @@ import java.util.zip.ZipOutputStream;
 public final class BackupStreams {
     private BackupStreams() {}
 
+    public static byte[] readBounded(InputStream input, int limit) throws IOException {
+        return readBounded(input, limit, "File exceeds size limit");
+    }
+
     public static byte[] readBounded(InputStream input, int limit, String limitMessage)
             throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
