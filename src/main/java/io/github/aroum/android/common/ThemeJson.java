@@ -44,7 +44,10 @@ public final class ThemeJson {
 
     /** Normalizes an imported ANSI theme while retaining the caller's name fallback. */
     public static JSONObject normalizeAnsi(String text, String fallbackName) throws JSONException {
-        JSONObject root = new JSONObject(text);
+        return normalizeAnsi(new JSONObject(text), fallbackName);
+    }
+
+    public static JSONObject normalizeAnsi(JSONObject root, String fallbackName) throws JSONException {
         String name = themeName(root, fallbackName);
         JSONObject normalized = new JSONObject().put("name", name);
         List<Variant> present = ansiVariants(root);
@@ -99,6 +102,11 @@ public final class ThemeJson {
             rgb[i] = readRgb(palette, ANSI_SLOTS.get(i));
         }
         return rgb;
+    }
+
+    /** Returns the requested palette when present, leaving fallback policy to the caller. */
+    public static int[] readAnsiIfPresent(JSONObject root, Variant variant) throws JSONException {
+        return root.has(variant.key()) ? readAnsi(root, variant) : null;
     }
 
     public static Variant selectAnsiVariant(JSONObject root, Variant preferred) {

@@ -3,6 +3,7 @@ package io.github.aroum.android.common;
 import static io.github.aroum.android.common.ThemeJson.Variant.DARK;
 import static io.github.aroum.android.common.ThemeJson.Variant.LIGHT;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import java.util.ArrayList;
@@ -22,6 +23,8 @@ public class ThemeJsonTest {
         assertEquals("Filename", normalized.getString("name"));
         assertEquals("#abcdef", normalized.getJSONObject("dark").getString("black"));
         assertEquals(List.of(DARK), ThemeJson.readVariants(normalized));
+        assertNull(ThemeJson.readAnsiIfPresent(normalized, LIGHT));
+        assertEquals(0xabcdef, ThemeJson.readAnsiIfPresent(normalized, DARK)[0]);
     }
 
     @Test
