@@ -1,6 +1,7 @@
 package io.github.aroum.android.common;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -31,13 +32,60 @@ public final class ThemeJson {
     /** Reads an ANSI JSON object. Callers apply their own name and file-size rules. */
     public static JSONObject parseAnsi(String text) throws JSONException {
         JSONObject root = new JSONObject(text);
-        if (!root.has("light") && !root.has("dark")) {
-            throw new IllegalArgumentException("An ANSI theme needs a light or dark palette");
-        }
-        for (Variant variant : Variant.values()) {
-            if (root.has(variant.key())) readAnsi(root, variant);
-        }
+        for (Variant variant : ansiVariants(root)) readAnsi(root, variant);
         return root;
+    }
+
+    public static JSONObject validateAnsi(JSONObject root) throws JSONException {
+        themeName(root, null);
+        for (Variant variant : ansiVariants(root)) readAnsi(root, variant);
+        return root;
+    }
+
+    /** Normalizes an imported ANSI theme while retaining the caller's name fallback. */
+    public static JSONObject normalizeAnsi(String text, String fallbackName) throws JSONException {
+        JSONObject root = new JSONObject(text);
+        String name = themeName(root, fallbackName);
+        JSONObject normalized = new JSONObject().put("name", name);
+        List<Variant> present = ansiVariants(root);
+        for (Variant variant : Arrays.asList(Variant.DARK, Variant.LIGHT)) {
+            if (!present.contains(variant)) continue;
+            JSONObject colors = root.getJSONObject(variant.key());
+            normalized.put(variant.key(),
+                    new JSONObject(ThemeColors.normalizeAnsi(colors.length(), colors::opt)));
+        }
+        return normalized;
+    }
+
+    private static String themeName(JSONObject root, String fallbackName) {
+        Object raw = root.opt("name");
+        if (raw != null && !(raw instanceof String)) {
+            throw new IllegalArgumentException("Invalid theme name");
+        }
+        String name = raw == null ? "" : (String) raw;
+        name = fallbackName == null ? name.trim() : trimWhitespace(name);
+        if (name.length() > 80) throw new IllegalArgumentException("Invalid theme name");
+        if (!name.isEmpty() || fallbackName == null) return name;
+        String fallback = trimWhitespace(fallbackName);
+        return fallback.isEmpty() ? "Custom theme" : fallback.substring(0, Math.min(80, fallback.length()));
+    }
+
+    private static String trimWhitespace(String text) {
+        int start = 0;
+        int end = text.length();
+        while (start < end && isWhitespace(text.charAt(start))) start++;
+        while (start < end && isWhitespace(text.charAt(end - 1))) end--;
+        return text.substring(start, end);
+    }
+
+    private static boolean isWhitespace(char value) {
+        return Character.isWhitespace(value) || Character.isSpaceChar(value);
+    }
+
+    private static List<Variant> ansiVariants(JSONObject root) throws JSONException {
+        List<Variant> variants = readVariants(root);
+        if (variants.isEmpty()) throw new IllegalArgumentException("An ANSI theme needs a light or dark palette");
+        return variants;
     }
 
     /** Returns RGB values in ANSI slot order. The upper byte is zero. */

@@ -14,6 +14,17 @@ import org.junit.Test;
 
 public class ThemeJsonTest {
     @Test
+    public void normalizesLegacyNamesAndKeepsOnlySuppliedModes() {
+        JSONObject dark = new JSONObject();
+        ThemeJson.ANSI_SLOTS.forEach(slot -> dark.put(slot, "#ABCDEF"));
+        JSONObject source = new JSONObject().put("name", "\u00a0").put("dark", dark);
+        JSONObject normalized = ThemeJson.normalizeAnsi(source.toString(), " Filename ");
+        assertEquals("Filename", normalized.getString("name"));
+        assertEquals("#abcdef", normalized.getJSONObject("dark").getString("black"));
+        assertEquals(List.of(DARK), ThemeJson.readVariants(normalized));
+    }
+
+    @Test
     public void normalizesAnsiAndChoosesFirstCandidateOnContrastTie() {
         Map<String, String> normalized = ThemeColors.normalizeAnsi(16, name -> "#Ab12cD");
         assertEquals(ThemeColors.ANSI_SLOTS, new ArrayList<>(normalized.keySet()));

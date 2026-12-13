@@ -50,6 +50,19 @@ public final class ThemeColors {
         return best;
     }
 
+    /** Adjusts RGB channels relative to the contrast between two palette colors. */
+    public static int shiftByContrast(int base, int black, int white, int[] offsets, int[] span) {
+        int color = 0xff000000;
+        for (int channel = 0; channel < 3; channel++) {
+            int shift = (2 - channel) * 8;
+            int contrast = ((white >>> shift) & 255) - ((black >>> shift) & 255);
+            int value = ((base >>> shift) & 255)
+                    + Math.round(contrast * (offsets[channel] / (float) span[channel]));
+            color |= Math.max(0, Math.min(255, value)) << shift;
+        }
+        return color;
+    }
+
     public static boolean isRgbHex(Object value) {
         return value instanceof String && RGB_HEX.matcher((String) value).matches();
     }
