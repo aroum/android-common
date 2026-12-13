@@ -1,9 +1,13 @@
 package io.github.aroum.android.common;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.ToLongFunction;
@@ -68,6 +72,42 @@ public final class BackupArchive {
             }
             budget.remaining -= bounded.consumed;
         });
+    }
+
+    /** Reads small entries into memory under the same archive limits. */
+    public static Map<String, byte[]> readBytes(InputStream input, Limits limits) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        read(input, limits, (entry, contents) -> entries.put(entry.getName(),
+                BackupStreams.readBounded(contents, Integer.MAX_VALUE)));
+        return entries;
+    }
+
+    /** Stages entries in a caller-owned directory. The caller manages cleanup on failure. */
+    public static Map<String, File> stageFiles(InputStream input, Limits limits, File directory,
+                                                boolean allowEmpty) throws IOException {
+        File root = directory.getCanonicalFile();
+        if (!root.isDirectory() && !root.mkdirs()) {
+            throw new IllegalArgumentException("Cannot create archive staging directory");
+        }
+        String prefix = root.getPath() + File.separator;
+        Map<String, File> files = new LinkedHashMap<>();
+        read(input, limits, (entry, contents) -> {
+            String name = entry.getName();
+            File file = new File(root, name);
+            if (!file.getCanonicalPath().equals(prefix + name)) {
+                throw new IllegalArgumentException("Invalid ZIP entry path: " + name);
+            }
+            File parent = file.getParentFile();
+            if (!parent.isDirectory() && !parent.mkdirs()) {
+                throw new IOException("Cannot create ZIP entry directory");
+            }
+            try (OutputStream output = new FileOutputStream(file)) {
+                long size = BackupStreams.copyBounded(contents, output, Long.MAX_VALUE, "Archive exceeds size limit");
+                if (!allowEmpty && size == 0) throw new IllegalArgumentException("Empty ZIP entry: " + name);
+            }
+            files.put(name, file);
+        });
+        return files;
     }
 
     @FunctionalInterface

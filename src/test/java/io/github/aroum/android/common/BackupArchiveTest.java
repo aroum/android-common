@@ -7,14 +7,34 @@ import static org.junit.Assert.assertThrows;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipOutputStream;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class BackupArchiveTest {
     private static final BackupArchive.Limits LIMITS = new BackupArchive.Limits(
             2, 3, name -> name.equals("settings.json") || name.equals("note.md") ? 2 : -1);
+
+    @Rule public TemporaryFolder directory = new TemporaryFolder();
+
+    @Test
+    public void stagesAllowedFilesAndRejectsNonCanonicalPaths() throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        BackupArchive.write(output, LIMITS, writer -> writer.write("note.md", bytes(1, 2)));
+        var files = BackupArchive.stageFiles(new ByteArrayInputStream(output.toByteArray()),
+                LIMITS, directory.getRoot(), false);
+        assertArrayEquals(new byte[]{1, 2}, Files.readAllBytes(files.get("note.md").toPath()));
+
+        output.reset();
+        var limits = new BackupArchive.Limits(2, 10, name -> 10);
+        BackupArchive.write(output, limits, writer -> writer.write("nested/../note.md", bytes(3)));
+        assertThrows(IllegalArgumentException.class, () -> BackupArchive.stageFiles(
+                new ByteArrayInputStream(output.toByteArray()), limits, directory.getRoot(), false));
+    }
 
     @Test
     public void roundTripsEntriesInOrder() throws IOException {
