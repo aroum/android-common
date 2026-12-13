@@ -1,0 +1,34 @@
+name: Android build tools
+description: Set up the JDK and SDK packages for an Android build
+inputs:
+  java-version:
+    description: JDK version
+    required: true
+  distribution:
+    description: JDK distribution
+    default: temurin
+  ndk-version:
+    description: Optional NDK version used with CMake 3.22.1
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: ${{ inputs.distribution }}
+        java-version: ${{ inputs.java-version }}
+        cache: gradle
+    - uses: android-actions/setup-android@v4
+      with:
+        packages: platform-tools
+        log-accepted-android-sdk-licenses: false
+    - shell: bash
+      env:
+        NDK_VERSION: ${{ inputs.ndk-version }}
+      run: |
+        set -euo pipefail
+        packages=('platforms;android-36' 'build-tools;35.0.0')
+        if [[ -n "$NDK_VERSION" ]]; then
+          packages+=("ndk;$NDK_VERSION" 'cmake;3.22.1')
+        fi
+        sdkmanager "${packages[@]}"
